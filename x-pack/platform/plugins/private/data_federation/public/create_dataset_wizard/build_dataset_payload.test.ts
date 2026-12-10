@@ -150,4 +150,46 @@ describe('buildDatasetPayload', () => {
       expect(buildSettings({ format: 'csv' }, {})).toEqual({ format: 'csv' });
     });
   });
+
+  describe('WHEN the data source is ClickHouse', () => {
+    const clickHouseValues = (settings: Partial<CreateDatasetSettingsFormValues>) => {
+      const values = emptyDatasetFormValues();
+      return {
+        ...values,
+        name: 'payments',
+        data_source: 'clickhouse-1',
+        resource: 'clickhouse://payments/gateway_events',
+        settings: {
+          ...values.settings,
+          format: 'csv' as const,
+          error_mode: 'skip_row' as const,
+          ...settings,
+        },
+        ui: { ...values.ui, unmanagedSettings: { region: 'us-east-1' } },
+      };
+    };
+
+    it('SHOULD send only the timestamp column, without file settings or mappings', () => {
+      expect(
+        buildDatasetPayload(clickHouseValues({ timestamp_column: ' event_time ' }), 'clickhouse')
+      ).toEqual({
+        name: 'payments',
+        data_source: 'clickhouse-1',
+        resource: 'clickhouse://payments/gateway_events',
+        settings: { timestamp_column: 'event_time' },
+      });
+    });
+
+    it('SHOULD omit settings when no timestamp column is set', () => {
+      expect(buildDatasetPayload(clickHouseValues({}), 'clickhouse')).not.toHaveProperty(
+        'settings'
+      );
+    });
+
+    it('SHOULD not send the timestamp column for a file data source', () => {
+      expect(
+        buildDatasetPayload(clickHouseValues({ timestamp_column: 'event_time' }), 's3').settings
+      ).not.toHaveProperty('timestamp_column');
+    });
+  });
 });

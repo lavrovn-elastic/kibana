@@ -66,6 +66,12 @@ describe('CreateDatasetWizardPage', () => {
 
   const dataSources: DataSource[] = [
     { name: 'source-1', type: 's3', description: '', settings: {} },
+    {
+      name: 'clickhouse-1',
+      type: 'clickhouse',
+      description: '',
+      settings: { url: 'http://localhost:8123' },
+    },
   ];
 
   const renderWizard = () => {
@@ -1292,6 +1298,94 @@ describe('CreateDatasetWizardPage', () => {
           createDatasetWizardStrings.settingsCsvCharactersNotDistinct
         )
       ).toBe(true);
+    });
+  });
+
+  describe('ClickHouse data source', () => {
+    const selectClickHouse = async ({
+      getByTestId,
+      findByTestId,
+    }: Pick<ReturnType<typeof render>, 'getByTestId' | 'findByTestId'>) => {
+      fireEvent.click(getByTestId('createDatasetDataSource'));
+      fireEvent.click(await findByTestId('createDatasetDataSource-clickhouse-1'));
+      await act(async () => {});
+    };
+
+    it('asks for a timestamp column instead of a format and skips the file steps', async () => {
+      const { getByTestId, findByTestId, queryByTestId } = renderWizard();
+      expect(getByTestId('createDatasetSettingsFormat')).toBeInTheDocument();
+
+      await selectClickHouse({ getByTestId, findByTestId });
+
+      expect(queryByTestId('createDatasetSettingsFormat')).not.toBeInTheDocument();
+      expect(getByTestId('createDatasetTimestampColumn')).toBeInTheDocument();
+      expect(getByTestId('createDatasetWizardStep-dataset')).toBeInTheDocument();
+      expect(getByTestId('createDatasetWizardStep-review')).toBeInTheDocument();
+      expect(queryByTestId('createDatasetWizardStep-settings')).not.toBeInTheDocument();
+      expect(queryByTestId('createDatasetWizardStep-mapping')).not.toBeInTheDocument();
+    });
+
+    it('saves a dataset with only the timestamp column, without a format or mappings', async () => {
+      const { getByTestId, findByTestId, queryByTestId, history, add, reportUiCounter } =
+        renderWizard();
+      await selectClickHouse({ getByTestId, findByTestId });
+      fireEvent.change(getByTestId('createDatasetName'), { target: { value: 'payments' } });
+      fireEvent.change(getByTestId('createDatasetResource'), {
+        target: { value: 'clickhouse://payments/gateway_events' },
+      });
+      fireEvent.change(getByTestId('createDatasetTimestampColumn'), {
+        target: { value: ' event_time ' },
+      });
+
+      await clickNext(getByTestId);
+      expect(await waitFor(() => getByTestId('createDatasetWizardReviewStep'))).toBeInTheDocument();
+      expect(getByTestId('createDatasetWizardReview-timestamp_column')).toHaveTextContent(
+        'event_time'
+      );
+      expect(queryByTestId('createDatasetWizardReview-timestamp_mapping')).not.toBeInTheDocument();
+
+      await clickNext(getByTestId);
+      await waitFor(() => {
+        expect(add).toHaveBeenCalledWith(
+          {
+            name: 'payments',
+            data_source: 'clickhouse-1',
+            resource: 'clickhouse://payments/gateway_events',
+            settings: { timestamp_column: 'event_time' },
+          },
+          { create: true }
+        );
+        expect(history.location.pathname).toBe(DATASETS_PATH);
+      });
+      expect(reportUiCounter).toHaveBeenCalledWith([UI_COUNTER_EVENTS.datasetCreate]);
+    });
+
+    it('prefills the timestamp column in edit mode and saves the change', async () => {
+      const { getByTestId, add } = renderEditWizard({
+        name: 'payments',
+        data_source: 'clickhouse-1',
+        resource: 'clickhouse://payments/gateway_events',
+        settings: { timestamp_column: 'event_time' },
+      });
+      expect(getByTestId('createDatasetTimestampColumn')).toHaveValue('event_time');
+
+      fireEvent.change(getByTestId('createDatasetTimestampColumn'), {
+        target: { value: '' },
+      });
+      await clickNext(getByTestId);
+      await waitFor(() => getByTestId('createDatasetWizardReviewStep'));
+      await clickNext(getByTestId);
+
+      await waitFor(() =>
+        expect(add).toHaveBeenCalledWith(
+          {
+            name: 'payments',
+            data_source: 'clickhouse-1',
+            resource: 'clickhouse://payments/gateway_events',
+          },
+          { create: false }
+        )
+      );
     });
   });
 });

@@ -48,6 +48,7 @@ import {
 import { CreateDataSourceFlyoutAuthenticationFields } from './create_data_source_flyout_authentication_fields';
 import { CreateDataSourceFlyoutAuthenticationSelect } from './create_data_source_flyout_authentication_select';
 import { CreateDataSourceFlyoutTypeSettingsBlock } from './create_data_source_flyout_type_settings';
+import { CreateDataSourceFlyoutTypeSettingsClickHouse } from './create_data_source_flyout_type_settings_clickhouse';
 import { FlyoutErrorBanner } from './flyout_error_banner';
 import {
   authenticationModeFromDataSource,
@@ -334,30 +335,36 @@ export const CreateDataSourceFlyout: FunctionComponent<CreateDataSourceFlyoutPro
               inputRef={descriptionField.ref}
             />
           </EuiFormRow>
-          {dataSourceType !== 's3' && (
-            <CreateDataSourceFlyoutTypeSettingsBlock
-              control={control}
-              dataSourceType={dataSourceType}
-            />
+          {dataSourceType === 'clickhouse' ? (
+            <CreateDataSourceFlyoutTypeSettingsClickHouse control={control} />
+          ) : (
+            <>
+              {dataSourceType !== 's3' && (
+                <CreateDataSourceFlyoutTypeSettingsBlock
+                  control={control}
+                  dataSourceType={dataSourceType}
+                />
+              )}
+              <EuiHorizontalRule margin="m" />
+              <CreateDataSourceFlyoutAuthenticationSelect
+                authenticationMode={authenticationMode}
+                dataSourceType={dataSourceType}
+                enableFederatedIdentity={enableFederatedIdentity}
+                onAuthenticationModeChange={setAuthenticationMode}
+              />
+              <CreateDataSourceFlyoutAuthenticationFields
+                authenticationMode={authenticationMode}
+                control={control}
+                cloudInfo={cloudInfo}
+                dataSourceType={dataSourceType}
+                requireS3Credentials={!isEditMode}
+                requireS3FederatedIdentity={!isEditMode}
+                requireGcsCredentials={!isEditMode}
+                requireGcsFederatedIdentity={!isEditMode}
+                requireAzureCredentials={!isEditMode}
+              />
+            </>
           )}
-          <EuiHorizontalRule margin="m" />
-          <CreateDataSourceFlyoutAuthenticationSelect
-            authenticationMode={authenticationMode}
-            dataSourceType={dataSourceType}
-            enableFederatedIdentity={enableFederatedIdentity}
-            onAuthenticationModeChange={setAuthenticationMode}
-          />
-          <CreateDataSourceFlyoutAuthenticationFields
-            authenticationMode={authenticationMode}
-            control={control}
-            cloudInfo={cloudInfo}
-            dataSourceType={dataSourceType}
-            requireS3Credentials={!isEditMode}
-            requireS3FederatedIdentity={!isEditMode}
-            requireGcsCredentials={!isEditMode}
-            requireGcsFederatedIdentity={!isEditMode}
-            requireAzureCredentials={!isEditMode}
-          />
         </EuiForm>
       </EuiFlyoutBody>
       <EuiFlyoutFooter data-test-subj="createDataSourceFlyoutFooter">

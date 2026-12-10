@@ -143,6 +143,12 @@ describe('getSettingsReviewItems', () => {
     }
   );
 
+  it('lists a ClickHouse timestamp column with the dataset step', () => {
+    expect(getSettingsReviewItems({ timestamp_column: 'event_time' }).dataset).toEqual([
+      { key: 'timestamp_column', label: 'Timestamp column', value: 'event_time', origin: 'custom' },
+    ]);
+  });
+
   it('groups the settings by the step that sets them', () => {
     const { settings, unmanagedSettings } = allSettingsForFormat('csv');
     const { dataset, mapping } = getSettingsReviewItems(

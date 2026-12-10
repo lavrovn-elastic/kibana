@@ -22,4 +22,27 @@ describe('putDataSourceBodySchema', () => {
       settings,
     });
   });
+
+  it('accepts ClickHouse settings, with a null password to clear it', () => {
+    const settings = {
+      url: 'https://clickhouse.example.com:8443',
+      username: 'esql_reader',
+      password: null,
+      database: 'logs',
+    };
+
+    expect(
+      putDataSourceBodySchema.validate({ type: 'clickhouse', description: '', settings })
+    ).toEqual({ type: 'clickhouse', description: '', settings });
+  });
+
+  it('requires a ClickHouse url', () => {
+    expect(() =>
+      putDataSourceBodySchema.validate({
+        type: 'clickhouse',
+        description: '',
+        settings: { username: 'esql_reader' },
+      })
+    ).toThrow();
+  });
 });

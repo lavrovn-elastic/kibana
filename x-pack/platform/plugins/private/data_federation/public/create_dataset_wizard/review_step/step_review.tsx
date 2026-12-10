@@ -30,6 +30,7 @@ import type {
 import { buildDatasetRequest } from '../../dataset_request';
 import { getDataSourceTypeVerbose } from '../../get_data_source_type_label';
 import { buildDatasetPayload } from '../build_dataset_payload';
+import { findDataSourceType, isFileDataset } from '../dataset_data_source_type';
 import type { CreateDatasetFormValues } from '../create_dataset_form_state';
 import { TIMESTAMP_LOGICAL_FIELD_NAME } from '../constants';
 import { createDatasetWizardStrings } from '../create_dataset_wizard_i18n';
@@ -91,7 +92,7 @@ const getDatasetReviewItems = (
   dataSources: DataSource[],
   datasetSettingsItems: ReviewItem[]
 ): ReviewItem[] => {
-  const dataSourceType = dataSources.find(({ name }) => name === dataset.data_source)?.type;
+  const dataSourceType = findDataSourceType(dataSources, dataset.data_source);
 
   return [
     {
@@ -209,7 +210,9 @@ const getMappingReviewItems = (
 
 export function StepReview({ dataSources }: { dataSources: DataSource[] }) {
   const { getValues } = useFormContext<CreateDatasetFormValues>();
-  const payload = buildDatasetPayload(getValues());
+  const values = getValues();
+  const dataSourceType = findDataSourceType(dataSources, values.data_source);
+  const payload = buildDatasetPayload(values, dataSourceType);
   const { method, path, body } = buildDatasetRequest(payload);
   const request = `${method} ${path}\n${JSON.stringify(body, null, 2)}`;
 
@@ -223,15 +226,19 @@ export function StepReview({ dataSources }: { dataSources: DataSource[] }) {
           title={createDatasetWizardStrings.datasetStepLabel}
           items={getDatasetReviewItems(payload, dataSources, settingsItems.dataset)}
         />
-        <ReviewColumn
-          title={createDatasetWizardStrings.additionalStepLabel}
-          items={settingsItems.additional}
-          emptyMessage={createDatasetWizardStrings.reviewNoAdditionalSettings}
-        />
-        <ReviewColumn
-          title={createDatasetWizardStrings.mappingStepLabel}
-          items={getMappingReviewItems(payload.mappings, settingsItems.mapping)}
-        />
+        {isFileDataset(dataSourceType) ? (
+          <>
+            <ReviewColumn
+              title={createDatasetWizardStrings.additionalStepLabel}
+              items={settingsItems.additional}
+              emptyMessage={createDatasetWizardStrings.reviewNoAdditionalSettings}
+            />
+            <ReviewColumn
+              title={createDatasetWizardStrings.mappingStepLabel}
+              items={getMappingReviewItems(payload.mappings, settingsItems.mapping)}
+            />
+          </>
+        ) : null}
       </EuiFlexGroup>
     </>
   );

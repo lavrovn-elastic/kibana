@@ -7,10 +7,26 @@
 
 import type { KibanaRequest, Logger } from '@kbn/core/server';
 import type { PluginStartContract as ActionsPluginStart } from '@kbn/actions-plugin/server';
+import type { NightshiftSourcesServerStart } from '@kbn/nightshift-sources-plugin/server';
 import type { AuditedSandboxSession } from '../../sandbox_audit';
 import type { SandboxCallContext } from './tool_utils';
+import type { ListManifestSources } from './connector_manifest';
 import { writeConnectorManifest } from './connector_manifest';
 import { CONNECTOR_DOCS, CONNECTOR_MANIFEST_PATH } from './connector_docs';
+
+const MAX_MANIFEST_SOURCES = 100;
+
+const createListSources =
+  (nightshiftSources: NightshiftSourcesServerStart): ListManifestSources =>
+  async (request) => {
+    const sourcesClient = await nightshiftSources.getSourcesClient({ request });
+    const { sources } = await sourcesClient.list({
+      page: 1,
+      perPage: MAX_MANIFEST_SOURCES,
+      enabled: true,
+    });
+    return sources;
+  };
 
 /**
  * Tracks per-conversation workspace state (connector IDs) and writes the connector manifest and
@@ -23,7 +39,7 @@ export const createSandboxWorkspaceManager = ({
   getDeps,
   logger,
 }: {
-  getDeps: () => { actions?: ActionsPluginStart };
+  getDeps: () => { actions?: ActionsPluginStart; nightshiftSources?: NightshiftSourcesServerStart };
   logger: Logger;
 }) => {
   // Keyed by the pod session: the audited view of it is made per tool call.
@@ -37,7 +53,7 @@ export const createSandboxWorkspaceManager = ({
       session: AuditedSandboxSession;
       callContext: SandboxCallContext;
     }): Promise<void> {
-      const { actions } = getDeps();
+      const { actions, nightshiftSources } = getDeps();
       const getActionsClient = actions
         ? (req: KibanaRequest) => actions.getActionsClientWithRequest(req)
         : undefined;
@@ -64,6 +80,7 @@ export const createSandboxWorkspaceManager = ({
           session,
           callContext,
           getActionsClient,
+          listSources: nightshiftSources ? createListSources(nightshiftSources) : undefined,
           logger,
         });
         lastWorkspaceKeys.set(session.sessionKey, currentKey);

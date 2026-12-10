@@ -294,6 +294,7 @@ describe('create_dataset_form_state', () => {
         escape: '',
         column_prefix: '',
         trim_spaces: '',
+        timestamp_column: '',
       });
     });
   });

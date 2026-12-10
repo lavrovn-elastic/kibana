@@ -7,7 +7,7 @@
 
 import { i18n } from '@kbn/i18n';
 
-import type { DataSourceType } from '../../common/datasource_types';
+import type { ObjectStorageDataSourceType } from '../../common/datasource_types';
 
 export const authOptionStrings = {
   federatedIdentityLabel: i18n.translate(
@@ -57,7 +57,7 @@ export const authOptionStrings = {
           'Elastic signs in through an app registration you grant read access. No keys are stored.',
       }
     ),
-  } satisfies Record<DataSourceType, string>,
+  } satisfies Record<ObjectStorageDataSourceType, string>,
 
   storedCredentialsDescription: {
     s3: i18n.translate(
@@ -81,7 +81,7 @@ export const authOptionStrings = {
           'Elastic stores your storage account name and access key. Rotating the key breaks the connection until you update it.',
       }
     ),
-  } satisfies Record<DataSourceType, string>,
+  } satisfies Record<ObjectStorageDataSourceType, string>,
 
   anonymousDescription: {
     s3: i18n.translate('xpack.dataFederation.createFlyout.authentication.anonymousDescription.s3', {
@@ -102,5 +102,5 @@ export const authOptionStrings = {
           'No credentials are stored. Your storage account must allow anonymous public blob read access.',
       }
     ),
-  } satisfies Record<DataSourceType, string>,
+  } satisfies Record<ObjectStorageDataSourceType, string>,
 };

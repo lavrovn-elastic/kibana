@@ -23,7 +23,11 @@ export interface Dataset {
  */
 export type DataSetWithName = Dataset & { name: string };
 
-export type DatasetSettings = DatasetSettingsFile;
+export type DatasetSettings = DatasetSettingsFile & DatasetSettingsClickHouse;
+
+export interface DatasetSettingsClickHouse {
+  timestamp_column?: string;
+}
 
 export type DatasetMappingsDynamic = 'true' | 'false';
 

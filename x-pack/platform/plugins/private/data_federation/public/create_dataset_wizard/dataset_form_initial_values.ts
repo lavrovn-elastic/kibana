@@ -7,12 +7,7 @@
 
 import type { SerializableRecord } from '@kbn/utility-types';
 import { getByteLength, MAX_INDEX_NAME_BYTES } from '../../common';
-import type {
-  DataSetWithName,
-  DatasetSettings,
-  DatasetSettingsFile,
-  DatasetMappings,
-} from '../../common/dataset_types';
+import type { DataSetWithName, DatasetSettings, DatasetMappings } from '../../common/dataset_types';
 import type { MappingEditorValue } from './mapping_step/mapping_editor';
 import { emptyMappingEditorValue } from './mapping_step/mapping_editor';
 import { TIMESTAMP_FIELD_ID, TIMESTAMP_LOGICAL_FIELD_NAME } from './constants';
@@ -114,7 +109,7 @@ const settingsToFormValues = (
     return defaults;
   }
 
-  const s: DatasetSettingsFile = settings;
+  const s: DatasetSettings = settings;
 
   return {
     ...defaults,
@@ -140,6 +135,7 @@ const settingsToFormValues = (
     error_mode: s.error_mode ?? '',
     max_errors: s.max_errors !== undefined ? String(s.max_errors) : '',
     max_error_ratio: s.max_error_ratio !== undefined ? String(s.max_error_ratio) : '',
+    timestamp_column: s.timestamp_column ?? '',
     // API-only fields (segment_size) are not in the form.
   };
 };

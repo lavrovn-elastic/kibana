@@ -29,6 +29,7 @@ import type { DataFederationKibanaServices } from '../types';
 import type { DatasetFormat } from '../../common/dataset_types';
 import { getDatasetCreateEvents, UI_COUNTER_EVENTS } from '../ui_counters';
 import { buildDatasetPayload } from './build_dataset_payload';
+import { isFileDataset, useDatasetDataSourceType } from './dataset_data_source_type';
 import { TIMESTAMP_FIELD_ID, TIMESTAMP_LOGICAL_FIELD_NAME } from './constants';
 import { type CreateDatasetFormValues } from './create_dataset_form_state';
 import { createDatasetWizardStrings } from './create_dataset_wizard_i18n';
@@ -45,13 +46,20 @@ import { getValidStepIds } from './step_validity';
 import type { DatasetWizardStepContent, DatasetWizardStepId } from './types';
 import { WizardStepProvider } from './wizard_step_context';
 
-const STEPS: Array<{ id: DatasetWizardStepId; label: string }> = [
+interface WizardStep {
+  id: DatasetWizardStepId;
+  label: string;
+}
+
+const FILE_DATASET_STEPS: readonly WizardStep[] = [
   { id: 'dataset', label: createDatasetWizardStrings.datasetStepLabel },
   { id: 'settings', label: createDatasetWizardStrings.additionalStepLabel },
   { id: 'mapping', label: createDatasetWizardStrings.mappingStepLabel },
   { id: 'review', label: createDatasetWizardStrings.reviewStepLabel },
 ];
-const LAST_STEP_INDEX = STEPS.length - 1;
+const TABLE_DATASET_STEPS: readonly WizardStep[] = FILE_DATASET_STEPS.filter(
+  ({ id }) => id === 'dataset' || id === 'review'
+);
 const INITIAL_STEP_CONTENT: DatasetWizardStepContent = { validate: async () => true };
 const NARROW_STEPS: DatasetWizardStepId[] = ['dataset'];
 const OPTIONAL_STEP_IDS: DatasetWizardStepId[] = ['settings'];
@@ -108,6 +116,10 @@ export function CreateDatasetWizardPage({
   const methods = useForm<CreateDatasetFormValues>({
     defaultValues: formDefaultValues,
   });
+  const dataSourceType = useDatasetDataSourceType(methods.control, dataSources);
+  const readsFiles = isFileDataset(dataSourceType);
+  const steps = readsFiles ? FILE_DATASET_STEPS : TABLE_DATASET_STEPS;
+  const lastStepIndex = steps.length - 1;
 
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [stepContent, setStepContent] = useState(INITIAL_STEP_CONTENT);
@@ -124,9 +136,9 @@ export function CreateDatasetWizardPage({
   // validated step must also still pass for the current values to be skipped over.
   const skipsUnvalidatedStep = (index: number) => {
     const validStepIds = getValidStepIds(methods.getValues());
-    return STEPS.slice(activeStepIndex + 1, index).some(
-      ({ id }) => !validatedStepIds.has(id) || !validStepIds.includes(id)
-    );
+    return steps
+      .slice(activeStepIndex + 1, index)
+      .some(({ id }) => !validatedStepIds.has(id) || !validStepIds.includes(id));
   };
 
   const goToStep = async (index: number) => {
@@ -135,7 +147,7 @@ export function CreateDatasetWizardPage({
     if (isForward && skipsUnvalidatedStep(index)) return;
     const isActiveStepValid = await stepContent.validate();
     if (isForward && !isActiveStepValid) return;
-    const activeId = STEPS[activeStepIndex].id;
+    const activeId = steps[activeStepIndex].id;
     setValidatedStepIds((prev) => {
       const next = new Set(prev);
       if (isActiveStepValid) next.add(activeId);
@@ -154,25 +166,27 @@ export function CreateDatasetWizardPage({
     const values = methods.getValues();
     setSaveError(null);
 
-    const formatValid = await methods.trigger('settings.format');
-    if (!formatValid) {
-      setSaveError(toSaveError(createDatasetWizardStrings.settingsFormatRequired));
-      return;
-    }
+    if (readsFiles) {
+      const formatValid = await methods.trigger('settings.format');
+      if (!formatValid) {
+        setSaveError(toSaveError(createDatasetWizardStrings.settingsFormatRequired));
+        return;
+      }
 
-    const timestampField = values.mappings.fields.find(
-      (f) => f.id === TIMESTAMP_FIELD_ID || f.name.trim() === TIMESTAMP_LOGICAL_FIELD_NAME
-    );
-    if (timestampField && timestampField.path.trim() === '') {
-      setSaveError(toSaveError(createDatasetWizardStrings.timestampFieldPathRequiredSave));
-      return;
+      const timestampField = values.mappings.fields.find(
+        (f) => f.id === TIMESTAMP_FIELD_ID || f.name.trim() === TIMESTAMP_LOGICAL_FIELD_NAME
+      );
+      if (timestampField && timestampField.path.trim() === '') {
+        setSaveError(toSaveError(createDatasetWizardStrings.timestampFieldPathRequiredSave));
+        return;
+      }
     }
 
     setIsSaving(true);
     let savedName: string;
     const savedFormat = values.settings?.format as DatasetFormat | undefined;
     try {
-      const payload = buildDatasetPayload(values);
+      const payload = buildDatasetPayload(values, dataSourceType);
       await datasetsClient.add(payload, { create: !isEditMode });
       savedName = payload.name;
     } catch (error) {
@@ -196,10 +210,20 @@ export function CreateDatasetWizardPage({
       setIsSaving(false);
       goToDatasets();
     }
-  }, [datasetsClient, goToDatasets, isEditMode, loadDataSets, methods, reportUiCounter, toasts]);
+  }, [
+    dataSourceType,
+    datasetsClient,
+    goToDatasets,
+    isEditMode,
+    loadDataSets,
+    methods,
+    readsFiles,
+    reportUiCounter,
+    toasts,
+  ]);
 
-  const activeStepId = STEPS[activeStepIndex].id;
-  const isLastStep = activeStepIndex === LAST_STEP_INDEX;
+  const activeStepId = steps[activeStepIndex].id;
+  const isLastStep = activeStepIndex === lastStepIndex;
 
   const isStepDisabled = (index: number) =>
     index > activeStepIndex && (stepContent.isValid === false || skipsUnvalidatedStep(index));
@@ -251,7 +275,7 @@ export function CreateDatasetWizardPage({
               }}
             >
               <EuiStepsHorizontal
-                steps={STEPS.map(({ id, label }, index) => ({
+                steps={steps.map(({ id, label }, index) => ({
                   title: label,
                   status:
                     index === activeStepIndex

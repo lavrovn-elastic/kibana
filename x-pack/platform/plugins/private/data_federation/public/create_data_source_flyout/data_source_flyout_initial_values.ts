@@ -68,6 +68,10 @@ export const authenticationModeFromDataSource = (
 ): CreateDataSourceAuthenticationMode => {
   const settings = asSettingsRecord(data.settings);
 
+  if (data.type === 'clickhouse') {
+    return 'credentials';
+  }
+
   if (data.type === 'azure') {
     if (typeof settings.auth === 'string' && settings.auth.trim() === 'none') {
       return 'anonymous';

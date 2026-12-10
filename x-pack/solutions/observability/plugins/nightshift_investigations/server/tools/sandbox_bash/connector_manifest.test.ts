@@ -9,6 +9,7 @@ import { httpServerMock, loggingSystemMock } from '@kbn/core/server/mocks';
 import type { KibanaRequest } from '@kbn/core/server';
 import type { AuditedSandboxSession } from '../../sandbox_audit';
 import type { SandboxCallContext } from './tool_utils';
+import type { ListManifestSources, ManifestSource } from './connector_manifest';
 import { writeConnectorManifest } from './connector_manifest';
 
 /**
@@ -69,10 +70,12 @@ const renderManifest = async ({
   allowedConnectorIds = ['connector-1'],
   connectors = [createRawConnector()],
   withActionsClient = true,
+  listSources,
 }: {
   allowedConnectorIds?: readonly string[];
   connectors?: Array<Record<string, unknown>>;
   withActionsClient?: boolean;
+  listSources?: ListManifestSources;
 } = {}) => {
   const session = createSessionMock();
   const { getActionsClient } = createGetActionsClient(connectors);
@@ -82,6 +85,7 @@ const renderManifest = async ({
     session: session as unknown as AuditedSandboxSession,
     callContext: createCallContext(allowedConnectorIds),
     getActionsClient: withActionsClient ? (getActionsClient as any) : undefined,
+    listSources,
     logger,
   });
 
@@ -205,6 +209,57 @@ describe('writeConnectorManifest', () => {
       const { content } = await renderManifest({ withActionsClient: false });
 
       expect(content).toContain('*(No connectors are assigned to this agent.)*');
+    });
+  });
+
+  describe('Nightshift sources', () => {
+    const clickHouseSource: ManifestSource = {
+      title: 'Edge ingress logs',
+      description: 'NGINX access logs\nfor shop hosts',
+      esql: 'FROM clickhouse-edge-ingress-logs',
+      tags: ['clickhouse', 'edge'],
+    };
+
+    it('lists the sources with their query, so federated datasets can be found', async () => {
+      const listSources = jest.fn().mockResolvedValue([clickHouseSource]);
+      const { content } = await renderManifest({ listSources });
+
+      expect(listSources).toHaveBeenCalledTimes(1);
+      expect(content).toContain('# Nightshift sources');
+      expect(content).toContain(
+        '- **Edge ingress logs**: `FROM clickhouse-edge-ingress-logs` (tags: clickhouse, edge. NGINX access logs for shop hosts)'
+      );
+      expect(content.indexOf('# Nightshift sources')).toBeLessThan(
+        content.indexOf('# Service guides')
+      );
+    });
+
+    it('keeps a backtick in a query inside its code span', async () => {
+      const listSources = jest
+        .fn()
+        .mockResolvedValue([
+          { ...clickHouseSource, tags: [], description: undefined, esql: 'FROM `odd-name`' },
+        ]);
+      const { content } = await renderManifest({ listSources });
+
+      expect(content).toContain('- **Edge ingress logs**: `` FROM `odd-name` ``\n');
+    });
+
+    it('omits the section when the space has no sources', async () => {
+      const { content } = await renderManifest({ listSources: jest.fn().mockResolvedValue([]) });
+
+      expect(content).not.toContain('# Nightshift sources');
+    });
+
+    it('still writes the manifest when sources cannot be listed', async () => {
+      const listSources = jest.fn().mockRejectedValue(new Error('forbidden'));
+      const { content, logger } = await renderManifest({ listSources });
+
+      expect(content).toContain('## My GitHub (connector-id: connector-1');
+      expect(content).not.toContain('# Nightshift sources');
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Could not list Nightshift sources for the sandbox: forbidden'
+      );
     });
   });
 

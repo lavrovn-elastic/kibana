@@ -19,4 +19,5 @@ const messages: Record<DataSourceType, string> = {
   s3: 'Amazon S3',
   gcs: 'Google Cloud Storage',
   azure: 'Azure',
+  clickhouse: 'ClickHouse',
 };

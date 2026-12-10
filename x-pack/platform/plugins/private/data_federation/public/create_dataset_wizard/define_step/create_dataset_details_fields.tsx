@@ -28,6 +28,7 @@ export interface CreateDatasetDetailsFieldsProps {
   existingDataSetNames?: readonly string[];
   isEditMode?: boolean;
   loadDataSources: () => Promise<void>;
+  readsFiles?: boolean;
 }
 
 export function CreateDatasetDetailsFields({
@@ -36,6 +37,7 @@ export function CreateDatasetDetailsFields({
   existingDataSetNames = [],
   isEditMode = false,
   loadDataSources,
+  readsFiles = true,
 }: CreateDatasetDetailsFieldsProps) {
   const { field: nameField, fieldState: nameFieldState } = useController({
     name: 'name',
@@ -127,13 +129,23 @@ export function CreateDatasetDetailsFields({
       <EuiFormRow
         label={createDatasetWizardStrings.resourceLabel}
         helpText={
-          <FormattedMessage
-            id="xpack.dataFederation.createDatasetForm.resourceHelpText"
-            defaultMessage="URI or pattern that selects the files to read. For example: {example}."
-            values={{
-              example: <EuiCode>s3://logs-bucket/access/**/*.csv</EuiCode>,
-            }}
-          />
+          readsFiles ? (
+            <FormattedMessage
+              id="xpack.dataFederation.createDatasetForm.resourceHelpText"
+              defaultMessage="URI or pattern that selects the files to read. For example: {example}."
+              values={{
+                example: <EuiCode>s3://logs-bucket/access/**/*.csv</EuiCode>,
+              }}
+            />
+          ) : (
+            <FormattedMessage
+              id="xpack.dataFederation.createDatasetForm.resourceTableHelpText"
+              defaultMessage="Table or view to read. For example: {example}."
+              values={{
+                example: <EuiCode>clickhouse://logs/service_logs</EuiCode>,
+              }}
+            />
+          )
         }
         fullWidth
         isInvalid={Boolean(resourceFieldState.error)}

@@ -19,10 +19,13 @@ export type GcsAuthenticationMode = 'anonymous' | 'access_and_secret_keys' | 'fe
 /** Azure authentication modes (UI-only). */
 export type AzureAuthenticationMode = 'anonymous' | 'credentials' | 'federated_identity';
 
+export type ClickHouseAuthenticationMode = 'credentials';
+
 export type CreateDataSourceAuthenticationMode =
   | S3AuthenticationMode
   | GcsAuthenticationMode
-  | AzureAuthenticationMode;
+  | AzureAuthenticationMode
+  | ClickHouseAuthenticationMode;
 
 export const DATA_SOURCE_TYPES_WITH_AUTHENTICATION: ReadonlySet<DataSourceType> = new Set([
   's3',
@@ -34,6 +37,7 @@ export const getDefaultAuthenticationMode = (
   dataSourceType: DataSourceType,
   { enableFederatedIdentity }: { enableFederatedIdentity?: boolean } = {}
 ): CreateDataSourceAuthenticationMode => {
+  if (dataSourceType === 'clickhouse') return 'credentials';
   if (enableFederatedIdentity) return 'federated_identity';
   if (dataSourceType === 'azure') return 'credentials';
   return 'access_and_secret_keys';
@@ -115,6 +119,11 @@ export const applyAuthenticationModeToDataSource = (
       }
 
       const settings = authFormatSettingsByDataSourceType.azure[mode](data);
+
+      return { ...data, settings };
+    }
+    case 'clickhouse': {
+      const settings = authFormatSettingsByDataSourceType.clickhouse.credentials(data);
 
       return { ...data, settings };
     }

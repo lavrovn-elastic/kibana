@@ -6,25 +6,75 @@
  */
 
 import type { KibanaRequest, Logger } from '@kbn/core/server';
+import type { NightshiftSource } from '@kbn/nightshift-shared';
 import type { AuditedSandboxSession } from '../../sandbox_audit';
 import type { AgentConnector, ActionsClient } from './agent_connectors';
 import { listAgentConnectors } from './agent_connectors';
 import type { SandboxCallContext } from './tool_utils';
 import { CONNECTOR_DOCS, CONNECTOR_DOCS_ROOT, CONNECTOR_MANIFEST_PATH } from './connector_docs';
-import { CONNECTOR_MANIFEST_GUIDES, CONNECTOR_MANIFEST_INTRO } from './agent_guidance';
+import {
+  CONNECTOR_MANIFEST_GUIDES,
+  CONNECTOR_MANIFEST_INTRO,
+  NIGHTSHIFT_SOURCES_INTRO,
+} from './agent_guidance';
+
+export type ManifestSource = Pick<NightshiftSource, 'title' | 'description' | 'esql' | 'tags'>;
+
+export type ListManifestSources = (request: KibanaRequest) => Promise<readonly ManifestSource[]>;
 
 const renderConnectorSection = (connector: AgentConnector): string =>
   `## ${connector.name} (connector-id: ${connector.id}, type: ${connector.actionTypeId})`;
+
+const toSingleLine = (value: string): string => value.replace(/\s+/g, ' ').trim();
+
+const toCodeSpan = (value: string): string => {
+  const longestRun = Math.max(0, ...(value.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longestRun + 1);
+  return longestRun > 0 ? `${fence} ${value} ${fence}` : `${fence}${value}${fence}`;
+};
+
+const renderSource = ({ title, description, esql, tags }: ManifestSource): string => {
+  const details = [
+    tags.length > 0 ? `tags: ${tags.join(', ')}` : undefined,
+    description ? toSingleLine(description) : undefined,
+  ].filter((detail): detail is string => detail !== undefined);
+  return `- **${toSingleLine(title)}**: ${toCodeSpan(toSingleLine(esql))}${
+    details.length > 0 ? ` (${details.join('. ')})` : ''
+  }`;
+};
+
+const renderSourcesSection = async ({
+  listSources,
+  request,
+  logger,
+}: {
+  listSources: ListManifestSources | undefined;
+  request: KibanaRequest;
+  logger: Logger;
+}): Promise<string[]> => {
+  if (!listSources) return [];
+  let sources: readonly ManifestSource[];
+  try {
+    sources = await listSources(request);
+  } catch (error) {
+    logger.warn(`Could not list Nightshift sources for the sandbox: ${(error as Error).message}`);
+    return [];
+  }
+  if (sources.length === 0) return [];
+  return ['', '---', '', ...NIGHTSHIFT_SOURCES_INTRO, '', ...sources.map(renderSource)];
+};
 
 export const writeConnectorManifest = async ({
   session,
   callContext,
   getActionsClient,
+  listSources,
   logger,
 }: {
   session: AuditedSandboxSession;
   callContext: SandboxCallContext;
   getActionsClient: ((req: KibanaRequest) => Promise<ActionsClient>) | undefined;
+  listSources?: ListManifestSources;
   logger: Logger;
 }): Promise<void> => {
   const connectors = await listAgentConnectors(callContext, getActionsClient);
@@ -39,6 +89,9 @@ export const writeConnectorManifest = async ({
     }
   }
 
+  sections.push(
+    ...(await renderSourcesSection({ listSources, request: callContext.request, logger }))
+  );
   sections.push(...CONNECTOR_MANIFEST_GUIDES);
 
   const content = sections.join('\n') + '\n';

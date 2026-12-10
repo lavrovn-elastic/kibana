@@ -9,6 +9,7 @@ import { ServiceRegistry } from '.';
 import { getS3ServiceConfig } from '../service_definitions/s3_service';
 import { getGcsServiceConfig } from '../service_definitions/gcs_service';
 import { getAzureServiceConfig } from '../service_definitions/azure_service';
+import { getClickHouseServiceConfig } from '../service_definitions/clickhouse_service';
 
 export const createServiceRegistry = ({
   enableGoogleCloudStorageDataSourceType = false,
@@ -21,5 +22,6 @@ export const createServiceRegistry = ({
   serviceRegistry.register(getS3ServiceConfig(true));
   serviceRegistry.register(getGcsServiceConfig(enableGoogleCloudStorageDataSourceType));
   serviceRegistry.register(getAzureServiceConfig(enableAzureDataSourceType));
+  serviceRegistry.register(getClickHouseServiceConfig(true));
   return serviceRegistry;
 };

@@ -6,6 +6,7 @@
  */
 
 import { httpServerMock, loggingSystemMock } from '@kbn/core/server/mocks';
+import type { NightshiftSourcesServerStart } from '@kbn/nightshift-sources-plugin/server';
 import type { AuditedSandboxSession } from '../../sandbox_audit';
 import type { SandboxCallContext } from './tool_utils';
 import { createSandboxWorkspaceManager } from './sandbox_workspace_manager';
@@ -97,6 +98,25 @@ describe('createSandboxWorkspaceManager', () => {
     });
 
     expect(mockWriteConnectorManifest).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists the space's enabled Nightshift sources for the manifest, as the caller", async () => {
+    const list = jest.fn().mockResolvedValue({ sources: [], total: 0, page: 1, per_page: 100 });
+    const getSourcesClient = jest.fn().mockResolvedValue({ list });
+    const callContext = createCallContext(['connector-1']);
+    const withSources = createSandboxWorkspaceManager({
+      getDeps: () => ({
+        nightshiftSources: { getSourcesClient } as unknown as NightshiftSourcesServerStart,
+      }),
+      logger,
+    });
+
+    await withSources.ensureWorkspaceReady({ session: createSessionMock(true), callContext });
+    const [{ listSources }] = mockWriteConnectorManifest.mock.calls[0];
+    await listSources(callContext.request);
+
+    expect(getSourcesClient).toHaveBeenCalledWith({ request: callContext.request });
+    expect(list).toHaveBeenCalledWith({ page: 1, perPage: 100, enabled: true });
   });
 
   it('writes manifest on first call regardless of isReset', async () => {

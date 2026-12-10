@@ -7,9 +7,11 @@
 
 import type { AuthOption } from '../service_registry';
 import { authOptionStrings } from './auth_options_i18n';
-import type { DataSourceType } from '../../common/datasource_types';
+import type { ObjectStorageDataSourceType } from '../../common/datasource_types';
 
-export function federatedIdentityAuthOption(dataSourceType: DataSourceType): AuthOption {
+export function federatedIdentityAuthOption(
+  dataSourceType: ObjectStorageDataSourceType
+): AuthOption {
   return {
     value: 'federated_identity',
     text: authOptionStrings.federatedIdentityLabel,
@@ -18,7 +20,9 @@ export function federatedIdentityAuthOption(dataSourceType: DataSourceType): Aut
   };
 }
 
-export function accessAndSecretKeysAuthOption(dataSourceType: DataSourceType): AuthOption {
+export function accessAndSecretKeysAuthOption(
+  dataSourceType: ObjectStorageDataSourceType
+): AuthOption {
   return {
     value: 'access_and_secret_keys',
     text: authOptionStrings.accessAndSecretKeysLabel,
@@ -26,7 +30,7 @@ export function accessAndSecretKeysAuthOption(dataSourceType: DataSourceType): A
   };
 }
 
-export function anonymousAuthOption(dataSourceType: DataSourceType): AuthOption {
+export function anonymousAuthOption(dataSourceType: ObjectStorageDataSourceType): AuthOption {
   return {
     value: 'anonymous',
     text: authOptionStrings.anonymousLabel,

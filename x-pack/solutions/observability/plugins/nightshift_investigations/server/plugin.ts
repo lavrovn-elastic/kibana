@@ -503,7 +503,10 @@ export class NightshiftInvestigationsPlugin implements Plugin<
         // Tools are registered in setup() but only run after start(), so read start deps lazily.
         const getSandboxStart = getGatedSandboxStart;
         const sandboxWorkspaceManager = createSandboxWorkspaceManager({
-          getDeps: () => ({ actions: this.actionsStart }),
+          getDeps: () => ({
+            actions: this.actionsStart,
+            nightshiftSources: this.nightshiftSources,
+          }),
           logger: sandboxLogger,
         });
         const resolveConnectorCredentials = createConnectorCredentialResolver({

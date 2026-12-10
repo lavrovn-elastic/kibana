@@ -138,6 +138,18 @@ describe('dataset_form_initial_values', () => {
     expect(result.ui.fileExclusionsExplicitlyEmpty).toBe(false);
   });
 
+  it('maps a ClickHouse timestamp column into the form instead of keeping it as unmanaged', () => {
+    const result = dataSetToFormValues({
+      name: 'payments',
+      data_source: 'clickhouse-1',
+      resource: 'clickhouse://payments/gateway_events',
+      settings: { timestamp_column: 'event_time' },
+    });
+
+    expect(result.settings.timestamp_column).toBe('event_time');
+    expect(result.ui.unmanagedSettings).toEqual({});
+  });
+
   it.each([
     ['an explicit empty list', { file_exclusions: [] }, true],
     ['an omitted setting', { format: 'csv' as const }, false],

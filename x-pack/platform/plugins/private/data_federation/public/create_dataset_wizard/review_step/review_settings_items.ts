@@ -41,7 +41,10 @@ export type ReviewStep = 'dataset' | 'additional' | 'mapping';
  * intentionally left out of the review.
  */
 const settingLabelsByStep = {
-  dataset: [{ key: 'format', label: createDatasetWizardStrings.settingsFormatLabel }],
+  dataset: [
+    { key: 'format', label: createDatasetWizardStrings.settingsFormatLabel },
+    { key: 'timestamp_column', label: createDatasetWizardStrings.settingsTimestampColumnLabel },
+  ],
   additional: [
     { key: 'delimiter', label: createDatasetWizardStrings.settingsDelimiterLabel },
     { key: 'mode', label: createDatasetWizardStrings.settingsModeLabel },

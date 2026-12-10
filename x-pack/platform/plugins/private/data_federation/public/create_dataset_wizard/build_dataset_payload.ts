@@ -6,7 +6,12 @@
  */
 
 import type { SerializableRecord } from '@kbn/utility-types';
-import { isCsvQuotingEnabled, type DataSetWithName } from '../../common';
+import {
+  isCsvQuotingEnabled,
+  isObjectStorageDataSourceType,
+  type DataSetWithName,
+  type DataSourceType,
+} from '../../common';
 import type { DatasetFormat, DatasetSettingsFile } from '../../common/dataset_types';
 import { buildDatasetMappings } from './mapping_step/mapping_editor';
 import {
@@ -78,8 +83,31 @@ const getCompatibleUnmanagedSettings = (
     )
   );
 
-export const buildDatasetPayload = (values: CreateDatasetFormValues): DataSetWithName => {
+const buildDatasetIdentity = (values: CreateDatasetFormValues): DataSetWithName => {
   const description = values.description?.trim();
+  return {
+    name: values.name.trim(),
+    data_source: values.data_source.trim(),
+    resource: values.resource.trim(),
+    ...(description ? { description } : {}),
+  };
+};
+
+const buildClickHouseDatasetPayload = (values: CreateDatasetFormValues): DataSetWithName => {
+  const timestampColumn = values.settings.timestamp_column.trim();
+  return {
+    ...buildDatasetIdentity(values),
+    ...(timestampColumn ? { settings: { timestamp_column: timestampColumn } } : {}),
+  };
+};
+
+export const buildDatasetPayload = (
+  values: CreateDatasetFormValues,
+  dataSourceType?: DataSourceType
+): DataSetWithName => {
+  if (dataSourceType && !isObjectStorageDataSourceType(dataSourceType)) {
+    return buildClickHouseDatasetPayload(values);
+  }
   const keepsEmptyFileExclusions =
     values.ui.fileExclusionsExplicitlyEmpty && values.settings.file_exclusions.length === 0;
   const appliedSettings: DatasetSettingsFile = {
@@ -99,10 +127,7 @@ export const buildDatasetPayload = (values: CreateDatasetFormValues): DataSetWit
   const mappings = buildDatasetMappings(values.mappings);
 
   return {
-    name: values.name.trim(),
-    data_source: values.data_source.trim(),
-    resource: values.resource.trim(),
-    ...(description ? { description } : {}),
+    ...buildDatasetIdentity(values),
     ...(settings ? { settings } : {}),
     ...(mappings ? { mappings } : {}),
   };

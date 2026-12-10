@@ -17,7 +17,7 @@ export interface DataSourceCommon<T extends DataSourceType, S extends {}> {
   settings: S;
 }
 
-export type DataSource = S3DataSource | GCSDataSource | AzureDataSource;
+export type DataSource = S3DataSource | GCSDataSource | AzureDataSource | ClickHouseDataSource;
 
 // When read back from ES, the secret fields below come redacted (value
 // ES_REDACTED_SECRET_VALUE) rather than in plain text, so routes can return them to the
@@ -25,12 +25,19 @@ export type DataSource = S3DataSource | GCSDataSource | AzureDataSource;
 export type DataSourceWithSecrets =
   | S3DataSourceWithSecrets
   | GCSDataSourceWithSecrets
-  | AzureDataSourceWithSecrets;
+  | AzureDataSourceWithSecrets
+  | ClickHouseDataSourceWithSecrets;
 
 /** Sentinel value Elasticsearch substitutes for a secret field on GET. */
 export const ES_REDACTED_SECRET_VALUE = '::es_redacted::';
 
-export type DataSourceType = 's3' | 'gcs' | 'azure';
+export type DataSourceType = 's3' | 'gcs' | 'azure' | 'clickhouse';
+
+export type ObjectStorageDataSourceType = Exclude<DataSourceType, 'clickhouse'>;
+
+export const isObjectStorageDataSourceType = (
+  type: DataSourceType
+): type is ObjectStorageDataSourceType => type !== 'clickhouse';
 
 /**
  * The settings fields Elasticsearch stores as encrypted secrets, per data source type.
@@ -42,6 +49,7 @@ export const SECRET_FIELDS_BY_TYPE: Record<DataSourceType, readonly string[]> = 
   s3: ['access_key', 'secret_key'],
   gcs: ['credentials'],
   azure: ['connection_string', 'key', 'sas_token'],
+  clickhouse: ['password'],
 };
 
 /**
@@ -59,7 +67,7 @@ export const UI_MANAGED_SECRET_FIELDS_BY_TYPE: Record<DataSourceType, readonly s
 };
 
 /** All supported data source type values, for select components and validation. */
-export const ALL_DATA_SOURCE_TYPES: DataSourceType[] = ['s3', 'gcs', 'azure'];
+export const ALL_DATA_SOURCE_TYPES: DataSourceType[] = ['s3', 'gcs', 'azure', 'clickhouse'];
 
 /**
  * UI icon types for data source types (EUI icon names).
@@ -70,6 +78,7 @@ export const DATA_SOURCE_TYPES_TO_ICONS: Record<DataSourceType, string> = {
   s3: 'logoAWS',
   gcs: 'logoGCP',
   azure: 'logoAzure',
+  clickhouse: 'database',
 } as const;
 
 export const DATA_SOURCE_TYPES_TO_HELP_TEXT: Partial<Record<DataSourceType, string>> = {
@@ -78,6 +87,7 @@ export const DATA_SOURCE_TYPES_TO_HELP_TEXT: Partial<Record<DataSourceType, stri
   gcs: 'URI with path and glob pattern(e.g. gs://logs-bucket/access/**/*.parquet)',
   azure:
     'URI with path and glob pattern(e.g. https://account.blob.core.windows.net/logs-bucket/access/**/*.parquet)',
+  clickhouse: 'Table or view (e.g. clickhouse://service_logs or clickhouse://logs/service_logs)',
 } as const;
 
 export type S3DataSource = DataSourceCommon<'s3', S3DataSourceSettings>;
@@ -140,4 +150,21 @@ export interface AzureDataSourceSettingsWithSecrets extends AzureDataSourceSetti
   tenant_id?: string;
   client_id?: string;
   jwt_audience?: string;
+}
+
+export type ClickHouseDataSource = DataSourceCommon<'clickhouse', ClickHouseDataSourceSettings>;
+
+export type ClickHouseDataSourceWithSecrets = DataSourceCommon<
+  'clickhouse',
+  ClickHouseDataSourceSettingsWithSecrets
+>;
+
+export interface ClickHouseDataSourceSettings {
+  url?: string;
+  username?: string;
+  database?: string;
+}
+
+export interface ClickHouseDataSourceSettingsWithSecrets extends ClickHouseDataSourceSettings {
+  password?: string;
 }

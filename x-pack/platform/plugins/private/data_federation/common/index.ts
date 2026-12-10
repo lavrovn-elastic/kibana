@@ -8,12 +8,18 @@
 import { i18n } from '@kbn/i18n';
 import type { LicenseType } from '@kbn/licensing-types';
 
-export type { DataSource, DataSourceType, DataSourceWithSecrets } from './datasource_types';
+export type {
+  DataSource,
+  DataSourceType,
+  DataSourceWithSecrets,
+  ObjectStorageDataSourceType,
+} from './datasource_types';
 export {
   ALL_DATA_SOURCE_TYPES,
   DATA_SOURCE_TYPES_TO_HELP_TEXT,
   DATA_SOURCE_TYPES_TO_ICONS,
   ES_REDACTED_SECRET_VALUE,
+  isObjectStorageDataSourceType,
   SECRET_FIELDS_BY_TYPE,
   UI_MANAGED_SECRET_FIELDS_BY_TYPE,
 } from './datasource_types';

@@ -323,6 +323,19 @@ export const createDatasetWizardStrings = {
     }
   ),
 
+  settingsTimestampColumnLabel: i18n.translate(
+    'xpack.dataFederation.createDatasetForm.settingsTimestampColumnLabel',
+    {
+      defaultMessage: 'Timestamp column',
+    }
+  ),
+  settingsTimestampColumnOptionalLabel: i18n.translate(
+    'xpack.dataFederation.createDatasetForm.settingsTimestampColumnOptionalLabel',
+    {
+      defaultMessage: 'Timestamp column (optional)',
+    }
+  ),
+
   settingsFormatPlaceholder: i18n.translate(
     'xpack.dataFederation.createDatasetForm.settingsFormatPlaceholder',
     {

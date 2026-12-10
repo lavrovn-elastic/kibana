@@ -108,6 +108,7 @@ export interface CreateDatasetSettingsFormValues {
   error_mode: DatasetErrorModeFormValue;
   max_errors: string;
   max_error_ratio: string;
+  timestamp_column: string;
 }
 
 /** UI flags that are false while a combo box holds typed text that has not been resolved to an option. */
@@ -167,6 +168,7 @@ export const emptyCreateDatasetSettingsFormValues = (): CreateDatasetSettingsFor
   error_mode: '',
   max_errors: '',
   max_error_ratio: '',
+  timestamp_column: '',
 });
 
 const parseNonNegativeInteger = (value: string): number | undefined => {

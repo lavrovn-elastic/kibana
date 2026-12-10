@@ -165,6 +165,7 @@ export const datasetSchema = schema.object({
           })
         ),
         segment_size: optionalString,
+        timestamp_column: optionalShortString,
         split_probe_window: optionalString,
         target_split_size: optionalString,
         max_split_probes: schema.maybe(

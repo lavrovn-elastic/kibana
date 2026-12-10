@@ -7,11 +7,13 @@
 
 import type {
   AzureDataSourceWithSecrets,
+  ClickHouseDataSourceWithSecrets,
   GCSDataSourceWithSecrets,
   S3DataSourceWithSecrets,
 } from '../../common/datasource_types';
 import type {
   AzureAuthenticationMode,
+  ClickHouseAuthenticationMode,
   GcsAuthenticationMode,
   S3AuthenticationMode,
 } from './create_data_source_flyout_authentication';
@@ -163,8 +165,28 @@ const azureAuthFormatSettings: Record<
   anonymous: azureAnonymousFormatSettings,
 };
 
+const clickHouseCredentialsFormatSettings = (
+  dataSourceWithSecrets: ClickHouseDataSourceWithSecrets
+) => {
+  const { url, username, password, database } = dataSourceWithSecrets.settings || {};
+  return {
+    url: url?.trim(),
+    username: username?.trim(),
+    password,
+    database: database?.trim(),
+  };
+};
+
+const clickHouseAuthFormatSettings: Record<
+  ClickHouseAuthenticationMode,
+  (dataSourceWithSecrets: ClickHouseDataSourceWithSecrets) => Record<string, unknown>
+> = {
+  credentials: clickHouseCredentialsFormatSettings,
+};
+
 export const authFormatSettingsByDataSourceType = {
   s3: s3AuthFormatSettings,
   gcs: gcsAuthFormatSettings,
   azure: azureAuthFormatSettings,
+  clickhouse: clickHouseAuthFormatSettings,
 };

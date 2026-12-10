@@ -15,7 +15,11 @@ import { KibanaContextProvider } from '@kbn/kibana-react-plugin/public';
 import { DataSourcesClient } from '../data_sources_client';
 import { getDataSourceByIdApiPath } from '../../common';
 import type { DatasetsClient } from '../datasets_client';
-import type { DataSource, S3DataSourceWithSecrets } from '../../common/datasource_types';
+import type {
+  ClickHouseDataSourceWithSecrets,
+  DataSource,
+  S3DataSourceWithSecrets,
+} from '../../common/datasource_types';
 import { CreateDataSourceFlyout } from './create_data_source_flyout';
 import { authOptionStrings } from '../service_definitions/auth_options_i18n';
 import {
@@ -725,6 +729,158 @@ describe('CreateDataSourceFlyout', () => {
       const settings = await submitAndGetRequestSettings(getByTestId, put);
       expect(settings).toMatchObject({ ...connectionSettings, auth: 'anonymous' });
       expect(settings).not.toHaveProperty('role_arn');
+    });
+  });
+
+  describe('ClickHouse', () => {
+    const renderClickHouseFlyout = ({
+      initialDataSource,
+      onSave = jest.fn().mockResolvedValue(null),
+    }: {
+      initialDataSource?: DataSource;
+      onSave?: jest.Mock;
+    } = {}) => {
+      const services: DataFederationKibanaServices = {
+        dataSourcesClient: createClientMock(),
+        datasetsClient: createDatasetsClientMock(),
+        serviceRegistry: createServiceRegistry(),
+        toasts: createToastsMock(),
+        docLinks: createDocLinksMock(),
+      };
+
+      return render(
+        <EuiProvider>
+          <KibanaContextProvider services={services}>
+            <CreateDataSourceFlyout
+              onClose={jest.fn()}
+              onSave={onSave}
+              existingDataSourceNames={[]}
+              initialDataSource={initialDataSource}
+            />
+          </KibanaContextProvider>
+        </EuiProvider>
+      );
+    };
+
+    const selectClickHouse = async ({
+      getByTestId,
+      findByRole,
+    }: ReturnType<typeof renderClickHouseFlyout>) => {
+      fireEvent.click(getByTestId('createDataSourceFlyoutType'));
+      fireEvent.click(await findByRole('option', { name: 'ClickHouse' }));
+    };
+
+    it('is offered as a data source type', async () => {
+      const { getByTestId, findAllByRole } = renderClickHouseFlyout();
+
+      fireEvent.click(getByTestId('createDataSourceFlyoutType'));
+      const options = await findAllByRole('option');
+
+      expect(options.map((option) => option.textContent)).toContain('ClickHouse');
+    });
+
+    it('shows the connection fields instead of an authentication method', async () => {
+      const view = renderClickHouseFlyout();
+      await selectClickHouse(view);
+
+      expect(view.getByTestId('createDataSourceFlyoutClickHouseUrl')).toBeInTheDocument();
+      expect(view.getByTestId('createDataSourceFlyoutClickHousePassword')).toBeInTheDocument();
+      expect(view.queryByTestId('createDataSourceFlyoutAuthentication')).not.toBeInTheDocument();
+    });
+
+    it('creates a data source with trimmed settings', async () => {
+      const onSave = jest.fn().mockResolvedValue(null);
+      const view = renderClickHouseFlyout({ onSave });
+      await selectClickHouse(view);
+      const { getByTestId } = view;
+
+      fireEvent.change(getByTestId('createDataSourceFlyoutName'), {
+        target: { value: 'clickhouse-prod' },
+      });
+      fireEvent.change(getByTestId('createDataSourceFlyoutClickHouseUrl'), {
+        target: { value: ' https://clickhouse.example.com:8443 ' },
+      });
+      fireEvent.change(getByTestId('createDataSourceFlyoutClickHouseDatabase'), {
+        target: { value: 'logs' },
+      });
+      fireEvent.change(getByTestId('createDataSourceFlyoutClickHouseUsername'), {
+        target: { value: 'esql_reader' },
+      });
+      fireEvent.change(getByTestId('createDataSourceFlyoutClickHousePassword'), {
+        target: { value: 'secret' },
+      });
+      fireEvent.click(getByTestId('createDataSourceFlyoutSubmit'));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(1);
+      });
+
+      expect(onSave.mock.calls[0][0]).toEqual({
+        type: 'clickhouse',
+        name: 'clickhouse-prod',
+        description: '',
+        settings: {
+          url: 'https://clickhouse.example.com:8443',
+          database: 'logs',
+          username: 'esql_reader',
+          password: 'secret',
+        },
+      });
+    });
+
+    it.each([
+      ['', 'URL is required.'],
+      ['clickhouse.example.com', 'Enter an http or https URL'],
+      ['ftp://clickhouse.example.com', 'Enter an http or https URL'],
+      ['https://user:pass@clickhouse.example.com', 'Remove the user name, password'],
+      ['https://clickhouse.example.com/?user=default', 'Remove the user name, password'],
+    ])('rejects the URL %p', async (url, message) => {
+      const onSave = jest.fn().mockResolvedValue(null);
+      const view = renderClickHouseFlyout({ onSave });
+      await selectClickHouse(view);
+      const { getByTestId, findByText } = view;
+
+      fireEvent.change(getByTestId('createDataSourceFlyoutName'), {
+        target: { value: 'clickhouse-prod' },
+      });
+      fireEvent.change(getByTestId('createDataSourceFlyoutClickHouseUrl'), {
+        target: { value: url },
+      });
+      fireEvent.click(getByTestId('createDataSourceFlyoutSubmit'));
+
+      expect(await findByText(new RegExp(message))).toBeInTheDocument();
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('keeps the redacted password when editing other settings', async () => {
+      const onSave = jest.fn().mockResolvedValue(null);
+      const initialDataSource: ClickHouseDataSourceWithSecrets = {
+        type: 'clickhouse',
+        name: 'clickhouse-prod',
+        description: '',
+        settings: {
+          url: 'https://clickhouse.example.com:8443',
+          username: 'esql_reader',
+          password: '::es_redacted::',
+        },
+      };
+      const { getByTestId } = renderClickHouseFlyout({ initialDataSource, onSave });
+
+      fireEvent.change(getByTestId('createDataSourceFlyoutClickHouseDatabase'), {
+        target: { value: 'logs' },
+      });
+      fireEvent.click(getByTestId('createDataSourceFlyoutSubmit'));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(1);
+      });
+
+      expect(onSave.mock.calls[0][0].settings).toEqual({
+        url: 'https://clickhouse.example.com:8443',
+        username: 'esql_reader',
+        password: '::es_redacted::',
+        database: 'logs',
+      });
     });
   });
 });

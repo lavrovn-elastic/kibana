@@ -38,6 +38,17 @@ export const CONNECTOR_MANIFEST_INTRO: readonly string[] = [
   'Only the connectors listed below can be requested.',
 ];
 
+export const NIGHTSHIFT_SOURCES_INTRO: readonly string[] = [
+  '# Nightshift sources',
+  '',
+  'Data an admin set up for this space, queried with ES|QL through an Elasticsearch connector.',
+  'Some sources read data that lives outside Elasticsearch indices, such as ClickHouse tables',
+  'federated into ES|QL. `_resolve/index`, `_cat/indices` and index wildcards do not list those,',
+  'so check this list before concluding that data is unavailable. Start your ES|QL with the',
+  "source's query and add your own commands after it, for example",
+  '`FROM <dataset> | WHERE @timestamp >= NOW() - 1 hour | STATS count = COUNT(*) BY <field>`.',
+];
+
 /** The end of `/workspace/connectors.md`, after the list of the agent's connectors. */
 export const CONNECTOR_MANIFEST_GUIDES: readonly string[] = [
   '',

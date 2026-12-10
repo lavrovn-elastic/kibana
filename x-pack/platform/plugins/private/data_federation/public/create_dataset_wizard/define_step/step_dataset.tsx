@@ -15,12 +15,17 @@ import type { CreateDatasetFormValues, DatasetFormatFormValue } from '../create_
 import { CreateDatasetFormatField } from '../options_step/create_dataset_settings';
 import { createDatasetWizardStrings } from '../create_dataset_wizard_i18n';
 import { SUPPORTED_DATASET_FORMATS, isSupportedDatasetFormat } from './fields/format_select';
+import { TimestampColumnField } from './fields/timestamp_column_field';
+import { isFileDataset, useDatasetDataSourceType } from '../dataset_data_source_type';
 import { useWizardStep } from '../wizard_step_context';
 
-const DATASET_STEP_FIELDS: Array<FieldPath<CreateDatasetFormValues>> = [
+const DETAILS_FIELDS: Array<FieldPath<CreateDatasetFormValues>> = [
   'name',
   'data_source',
   'resource',
+];
+const FILE_DATASET_STEP_FIELDS: Array<FieldPath<CreateDatasetFormValues>> = [
+  ...DETAILS_FIELDS,
   'settings.format',
 ];
 
@@ -55,10 +60,11 @@ export function StepDataset({
   isEditMode?: boolean;
 }) {
   const { control, getFieldState, setValue, trigger } = useFormContext<CreateDatasetFormValues>();
-  const formState = useFormState({ control, name: DATASET_STEP_FIELDS });
-  const hasFieldErrors = DATASET_STEP_FIELDS.some(
-    (field) => getFieldState(field, formState).invalid
-  );
+  const dataSourceType = useDatasetDataSourceType(control, dataSources);
+  const readsFiles = isFileDataset(dataSourceType);
+  const stepFields = readsFiles ? FILE_DATASET_STEP_FIELDS : DETAILS_FIELDS;
+  const formState = useFormState({ control, name: stepFields });
+  const hasFieldErrors = stepFields.some((field) => getFieldState(field, formState).invalid);
   const updateContent = useWizardStep();
   const name = useWatch({ control, name: 'name' });
   const dataSource = useWatch({ control, name: 'data_source' });
@@ -68,6 +74,7 @@ export function StepDataset({
   const [hasAttemptedValidation, setHasAttemptedValidation] = useState(false);
 
   useEffect(() => {
+    if (!readsFiles) return;
     const inferredFormat = inferFormatFromResource(resource);
     if (!inferredFormat || inferredFormat === format) return;
 
@@ -78,7 +85,7 @@ export function StepDataset({
       setValue('settings.format', inferredFormat, { shouldValidate: true });
       setValue('ui.formatWasAutoDetected', true);
     }
-  }, [format, formatWasAutoDetected, resource, setValue]);
+  }, [format, formatWasAutoDetected, readsFiles, resource, setValue]);
 
   useEffect(() => {
     // Don't mark the step invalid (disabling Next) until the user tries to proceed.
@@ -86,17 +93,17 @@ export function StepDataset({
       isValid: !hasAttemptedValidation || !hasFieldErrors,
       validate: async () => {
         setHasAttemptedValidation(true);
-        return trigger(DATASET_STEP_FIELDS);
+        return trigger(stepFields);
       },
     });
-  }, [hasAttemptedValidation, hasFieldErrors, trigger, updateContent]);
+  }, [hasAttemptedValidation, hasFieldErrors, stepFields, trigger, updateContent]);
 
   useEffect(() => {
     // The form uses react-hook-form's default `onSubmit` mode, and the wizard never submits it,
     // so errors shown after a Next attempt would otherwise not clear until Next is clicked again.
     if (!hasAttemptedValidation) return;
-    trigger(DATASET_STEP_FIELDS);
-  }, [name, dataSource, resource, format, hasAttemptedValidation, trigger]);
+    trigger(stepFields);
+  }, [name, dataSource, resource, format, hasAttemptedValidation, stepFields, trigger]);
 
   return (
     <div data-test-subj="createDatasetWizardDatasetStep">
@@ -114,9 +121,14 @@ export function StepDataset({
         existingDataSetNames={existingDataSetNames}
         isEditMode={isEditMode}
         loadDataSources={loadDataSources}
+        readsFiles={readsFiles}
       />
       <EuiSpacer size="m" />
-      <CreateDatasetFormatField control={control} />
+      {readsFiles ? (
+        <CreateDatasetFormatField control={control} />
+      ) : (
+        <TimestampColumnField control={control} />
+      )}
     </div>
   );
 }

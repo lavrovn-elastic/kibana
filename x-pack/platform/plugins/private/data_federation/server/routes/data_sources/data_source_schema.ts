@@ -52,6 +52,13 @@ const azureSettingsWithSecretsSchema = schema.object({
   jwt_audience: optionalString,
 });
 
+const clickHouseSettingsWithSecretsSchema = schema.object({
+  url: schema.string({ minLength: 1, maxLength: 4096 }),
+  username: optionalString,
+  password: nullableSecretString,
+  database: optionalString,
+});
+
 /**
  * Request body for `PUT .../data_sources/{id}`: {@link DataSourceWithSecrets} without
  * top-level `id` (the path supplies the id).
@@ -71,5 +78,10 @@ export const putDataSourceBodySchema = schema.oneOf([
     type: schema.literal('azure'),
     description: schema.string({ maxLength: 1024 }),
     settings: azureSettingsWithSecretsSchema,
+  }),
+  schema.object({
+    type: schema.literal('clickhouse'),
+    description: schema.string({ maxLength: 1024 }),
+    settings: clickHouseSettingsWithSecretsSchema,
   }),
 ]);
